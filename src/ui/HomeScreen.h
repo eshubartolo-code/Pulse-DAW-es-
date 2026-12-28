@@ -9,7 +9,7 @@
 namespace pd
 {
 
-/** 첫 화면의 "새로 만들기" 칸 하나: 어떤 트랙이 들어 있는지 작은 줄로 보여 준다. */
+/** Una casilla de "Crear nuevo" en la pantalla inicial: muestra con pequeñas líneas qué pistas contiene. */
 class TemplateTile : public juce::Button
 {
 public:
@@ -26,7 +26,7 @@ public:
         theme::drawCard (g, r, down ? theme::raisedHi : over ? theme::raised.brighter (0.06f) : theme::raised, theme::corner::card);
 
         auto inner = r.reduced ((float) theme::space::m);
-        // 트랙 미리보기: 색마다 한 줄, 리전처럼 둥근 막대 (빈 곡은 점선 한 줄)
+        // Vista previa de pistas: una línea por color, barras redondeadas como regiones (una línea punteada si está vacía)
         auto preview = inner.removeFromTop (inner.getHeight() * 0.42f);
         if (rows_.isEmpty())
         {
@@ -42,7 +42,7 @@ public:
             auto y = preview.getCentreY() - total / 2.0f;
             for (int i = 0; i < rows_.size(); ++i, y += rowH + 3.0f)
             {
-                // 줄마다 다른 리전 배치 (고정된 무늬: 그릴 때마다 같다)
+                // Distribución de regiones diferente por línea (patrón fijo: igual cada vez que se dibuja)
                 const float starts[] = { 0.0f, 0.0f, 0.25f, 0.5f };
                 const float lengths[] = { 1.0f, 0.5f, 0.75f, 0.5f };
                 const auto s = starts[i % 4], l = lengths[(i * 3 + 1) % 4];
@@ -66,7 +66,7 @@ private:
     juce::Array<juce::Colour> rows_;
 };
 
-/** "이어서" 카드: 지금 열린 프로젝트를 크게. 톡 = 작업 화면으로. */
+/** Tarjeta "Continuar": muestra ampliamente el proyecto abierto actualmente. Tocar = ir a la pantalla de trabajo. */
 class ContinueCard : public juce::Component
 {
 public:
@@ -80,7 +80,7 @@ public:
         open_.onClick = [this] { if (onOpen) onOpen(); };
         export_.onClick = [this] { if (onExport) onExport(); };
         more_.onClick = [this] { if (onMore) onMore(); };
-        more_.setTooltip (ui::u8 ("이름 바꾸기 · 복제 · 삭제"));
+        more_.setTooltip (ui::u8 ("Cambiar nombre · Duplicar · Eliminar"));
     }
 
     std::function<void()> onOpen, onExport, onMore;
@@ -110,7 +110,7 @@ public:
         else
             inner.removeFromRight (buttonsWidth() + theme::space::l);
 
-        // 미리 보기: 작업 화면 그림 (없으면 트랙 색 띠) + BPM
+        // Vista previa: imagen de la pantalla de trabajo (si no hay, banda de color de pista) + BPM
         auto strip = inner.removeFromLeft (juce::jmin (inner.getWidth() / 3, 240)).toFloat();
         thumbs::drawPreview (g, strip, shot_, info_, 10.0f);
         inner.removeFromLeft (theme::space::l);
@@ -118,7 +118,7 @@ public:
         g.setColour (theme::textDim);
         g.setFont (theme::small (theme::type::label));
         auto text = inner;
-        g.drawText (ui::u8 ("이어서 작업"), text.removeFromTop (18), juce::Justification::centredLeft, true);
+        g.drawText (ui::u8 ("Continuar trabajo"), text.removeFromTop (18), juce::Justification::centredLeft, true);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::type::headline, true));
         g.drawText (file_.getFileNameWithoutExtension(), text.removeFromTop (30), juce::Justification::centredLeft, true);
@@ -126,7 +126,7 @@ public:
         g.setColour (theme::textDim);
         g.setFont (theme::small (theme::type::label));
         juce::String meta;
-        meta << ProjectCard::whenText (file_.getLastModificationTime()) << ui::u8 ("  ·  트랙 ") << info_.tracks;
+        meta << ProjectCard::whenText (file_.getLastModificationTime()) << ui::u8 ("  ·  Pistas ") << info_.tracks;
         if (info_.bpm > 0.0)
             meta << ui::u8 ("  ·  ") << thumbs::bpmText (info_.bpm);
         g.drawText (meta, text.removeFromTop (18), juce::Justification::centredLeft, true);
@@ -166,15 +166,15 @@ private:
     juce::File file_;
     Session::ProjectInfo info_;
     juce::Image shot_;
-    juce::TextButton open_ { ui::u8 ("이어서 하기") }, export_ { ui::u8 ("내보내기") };
+    juce::TextButton open_ { ui::u8 ("Continuar") }, export_ { ui::u8 ("Exportar") };
     IconButton more_ { "More", icons::Kind::more };
 };
 
-/** 첫 화면 위쪽의 알림 카드: 한 가지 일과 그 단추. X 로 닫으면 다시 나오지 않는다. */
+/** Tarjeta de aviso superior en la pantalla inicial: una acción y su botón. Si se cierra con la X, no vuelve a aparecer. */
 class NoticeCard : public juce::Component
 {
 public:
-    /** closedFlag: 닫은 것을 적어 두는 설정의 이름 */
+    /** closedFlag: nombre de la configuración donde se registra que se ha cerrado */
     NoticeCard (juce::Button& action, const char* closedFlag, bool accent) : action_ (action), closedFlag_ (closedFlag), accent_ (accent)
     {
         addAndMakeVisible (close_);
@@ -186,7 +186,7 @@ public:
     bool closed() const { return settings::flag (closedFlag_); }
     void setTexts (const juce::String& title, const juce::String& text) { title_ = title; text_ = text; repaint(); }
 
-    /** 이 너비로 놓을 때의 높이. 글이 한 줄에 안 들어가면 줄을 바꾸고 단추를 아래로 내린다 (휴대폰에서 글이 잘리지 않게). */
+    /** Altura al colocarla con este ancho. Si el texto no cabe en una línea, salta de línea y baja el botón (para que no se corte el texto en móviles). */
     int heightFor (int width) const { return fitsInRow (width) ? rowHeight : words (width).bottom + theme::size::control + theme::space::l; }
 
     void paint (juce::Graphics& g) override
@@ -258,10 +258,10 @@ private:
     const juce::String closedFlag_;
     const bool accent_;
     juce::String title_, text_;
-    IconButton close_ { ui::u8 ("닫기"), icons::Kind::close };
+    IconButton close_ { ui::u8 ("Cerrar"), icons::Kind::close };
 };
 
-/** 처음 켠 사람에게: 5분 만에 첫 곡을 만들어 보는 따라 하기로 이끈다. 한 번 해 보거나 닫으면 다시 나오지 않는다. */
+/** Para quienes lo usan por primera vez: guía paso a paso para crear la primera canción en 5 minutos. No vuelve a aparecer si se prueba o se cierra. */
 class WelcomeCard : public NoticeCard
 {
 public:
@@ -270,7 +270,7 @@ public:
         ui::style (start_, ui::Variant::primary);
         addAndMakeVisible (start_);
         start_.onClick = [this] { if (onStart) onStart(); };
-        setTexts (ui::u8 ("처음이세요?"), ui::u8 ("단추를 하나씩 따라 누르면 5분 만에 첫 곡이 나와요"));
+        setTexts (ui::u8 ("¿Es tu primera vez?"), ui::u8 ("Sigue pulsando los botones uno a uno y tendrás tu primera canción en 5 minutos"));
     }
 
     std::function<void()> onStart;
@@ -278,10 +278,10 @@ public:
     bool wanted() const { return ! closed() && ! guide::finished ("song"); }
 
 private:
-    juce::TextButton start_ { ui::u8 ("시작하기") };
+    juce::TextButton start_ { ui::u8 ("Empezar") };
 };
 
-/** 옛 Pulse 에 있는 곡을 가져온다: 가져올 곡이 있을 때만 나온다. */
+/** Importa canciones del antiguo Pulse: solo aparece si hay canciones para importar. */
 class MoveInCard : public NoticeCard
 {
 public:
@@ -295,22 +295,22 @@ public:
     void refresh()
     {
         if (const auto& o = bring_.offer(); o.songs > 0)
-            setTexts (ui::u8 ("옛 Pulse 에 있던 곡 ") + juce::String (o.songs) + ui::u8 ("개를 가져올까요?"),
-                      ui::u8 ("소리 · 프리셋 · 목소리도 함께 와요 (") + juce::File::descriptionOfSizeInBytes (o.bytes) + ")");
+            setTexts (ui::u8 ("¿Importar ") + juce::String (o.songs) + ui::u8 (" canciones del antiguo Pulse?"),
+                      ui::u8 ("Vendrán también los sonidos, presets y voces (") + juce::File::descriptionOfSizeInBytes (o.bytes) + ")");
     }
 
 private:
     MoveInButton bring_;
 };
 
-/** 옛 Pulse(공개판)에서: 새 Pulse 를 받아 옮겨 가게 한다. 새 앱이 올라와 있고 아직 안 깔았을 때만 나온다. */
+/** Desde el antiguo Pulse (versión pública): permite recibir y migrar al nuevo Pulse. Solo aparece si la nueva app está disponible y aún no instalada. */
 class NewAppCard : public NoticeCard
 {
 public:
     NewAppCard() : NoticeCard (get_, "newAppClosed", true)
     {
         addAndMakeVisible (get_);
-        setTexts (ui::u8 ("새 Pulse 가 나왔어요"), ui::u8 ("옆에 따로 깔려요. 곡은 새 앱이 그대로 가져가고, 깔아 둔 Windows 플러그인도 계속 써요"));
+        setTexts (ui::u8 ("Ha llegado el nuevo Pulse"), ui::u8 ("Se instala por separado. Las canciones se transfieren tal cual a la nueva app y los plugins de Windows instalados siguen funcionando"));
         get_.onInstalled = [this] { offered = false; if (onClose) onClose(); updater::open (updater::other); };
     }
 
@@ -322,9 +322,9 @@ private:
     UpdateButton get_ { updater::other };
 };
 
-/** 첫 화면: 앱을 켜면 여기서 시작한다.
-    위에서부터 이어서 작업 · 새로 만들기 (틀) · 모든 프로젝트 (찾기 · 정렬 · 카드). 프로젝트를 고르면 작업 화면으로 간다.
-    작업 화면의 홈 단추(≡ 자리)나 뒤로 가기로 돌아온다 (돌아올 때 저장한다). */
+/** Pantalla inicial: aquí comienza todo al abrir la app.
+    De arriba a abajo: Continuar trabajo · Crear nuevo (plantillas) · Todos los proyectos (buscar · ordenar · tarjetas). Al seleccionar un proyecto se va a la pantalla de trabajo.
+    Se regresa mediante el botón de inicio (≡) de la pantalla de trabajo o el botón atrás (guarda al regresar). */
 class HomeScreen : public juce::Component
 {
 public:
@@ -339,7 +339,7 @@ public:
 
         ui::style (guides_, ui::Variant::ghost);
         guides_.onClick = [this] { if (onGuides) onGuides(); };
-        guides_.setTooltip (ui::u8 ("화면의 단추를 가리키며 한 걸음씩 알려 줘요"));
+        guides_.setTooltip (ui::u8 ("Te guía paso a paso señalando los botones de la pantalla"));
         addAndMakeVisible (guides_);
         welcome_.onStart = [this] { if (onFirstSong) onFirstSong(); };
         for (NoticeCard* card : { (NoticeCard*) &welcome_, (NoticeCard*) &moveIn_, (NoticeCard*) &newApp_ })
@@ -353,7 +353,7 @@ public:
         ui::style (audio_, ui::Variant::ghost);
         audio_.onClick = [this] { if (onAudioSettings) onAudioSettings(); };
         settings_.onClick = [this] { if (onSettings) onSettings(); };
-        settings_.setTooltip (ui::u8 ("설정"));
+        settings_.setTooltip (ui::u8 ("Configuración"));
         addAndMakeVisible (audio_);
         addAndMakeVisible (settings_);
 
@@ -374,22 +374,22 @@ public:
             l->setColour (juce::Label::textColourId, theme::text);
             body_.addAndMakeVisible (*l);
         }
-        newLabel_.setText (ui::u8 ("새로 만들기"), juce::dontSendNotification);
+        newLabel_.setText (ui::u8 ("Crear nuevo"), juce::dontSendNotification);
 
         const auto c = [] (int i) { return trackPaletteColour (i); };
-        addTemplate (Session::ProjectTemplate::empty, ui::u8 ("빈 곡"), ui::u8 ("건반 트랙 하나로 시작"), {});
-        addTemplate (Session::ProjectTemplate::beat, ui::u8 ("비트"), ui::u8 ("드럼 패드 · 베이스 · 건반"), { c (4), c (1), c (0) });
-        addTemplate (Session::ProjectTemplate::band, ui::u8 ("밴드 반주"), ui::u8 ("Pulse Band 드러머 · 베이스 · 건반이 알아서 연주"), { c (4), c (1), c (2) });
-        addTemplate (Session::ProjectTemplate::recording, ui::u8 ("녹음"), ui::u8 ("목소리·악기를 받을 오디오 트랙 + 건반"), { c (6), c (0) });
-        addTemplate (Session::ProjectTemplate::demo, ui::u8 ("데모 곡"), ui::u8 ("바로 들어 보는 4트랙 예제"), { c (1), c (0), c (2), c (3) });
-        addTemplate (Session::ProjectTemplate::canon, ui::u8 ("신스 데모 · 캐논"), ui::u8 ("파헬벨 캐논을 Pulse Wave 신스로 편곡한 5트랙 16마디"), { c (4), c (1), c (2), c (3), c (0) });
+        addTemplate (Session::ProjectTemplate::empty, ui::u8 ("Canción vacía"), ui::u8 ("Empieza con una sola pista de teclado"), {});
+        addTemplate (Session::ProjectTemplate::beat, ui::u8 ("Beat"), ui::u8 ("Pad de batería · Bajo · Teclado"), { c (4), c (1), c (0) });
+        addTemplate (Session::ProjectTemplate::band, ui::u8 ("Acompañamiento de banda"), ui::u8 ("El baterista, bajo y teclado de Pulse Band tocan automáticamente"), { c (4), c (1), c (2) });
+        addTemplate (Session::ProjectTemplate::recording, ui::u8 ("Grabación"), ui::u8 ("Pista de audio para voz/instrumentos + teclado"), { c (6), c (0) });
+        addTemplate (Session::ProjectTemplate::demo, ui::u8 ("Canción de demo"), ui::u8 ("Ejemplo de 4 pistas para escuchar inmediatamente"), { c (1), c (0), c (2), c (3) });
+        addTemplate (Session::ProjectTemplate::canon, ui::u8 ("Demo de sinte · Canon"), ui::u8 ("Canon de Pachelbel arreglado para 5 pistas y 16 compases con Pulse Wave Synth"), { c (4), c (1), c (2), c (3), c (0) });
         {
-            auto* t = tiles_.add (new TemplateTile (ui::u8 ("파일로 시작"), ui::u8 ("오디오 · 녹음 · 동영상 소리 · MIDI · DAWproject"), { c (5) }));
+            auto* t = tiles_.add (new TemplateTile (ui::u8 ("Empezar desde archivo"), ui::u8 ("Audio · Grabación · Sonido de video · MIDI · DAWproject"), { c (5) }));
             t->onClick = [this] { startFromFile(); };
             body_.addAndMakeVisible (t);
         }
 
-        search_.setTextToShowWhenEmpty (ui::u8 ("프로젝트 찾기"), theme::textDim);
+        search_.setTextToShowWhenEmpty (ui::u8 ("Buscar proyecto"), theme::textDim);
         search_.setFont (theme::font (theme::type::body));
         search_.setIndents (theme::space::m, (theme::size::control - 18) / 2);
         search_.onTextChange = [this] { rebuild(); };
@@ -398,29 +398,29 @@ public:
         sort_.onChange = [this] (int) { rebuild(); };
         body_.addAndMakeVisible (sort_);
 
-        empty_.setText (ui::u8 ("찾는 프로젝트가 없어요"), juce::dontSendNotification);
+        empty_.setText (ui::u8 ("No hay proyectos que coincidan"), juce::dontSendNotification);
         empty_.setFont (theme::small (theme::type::label));
         empty_.setColour (juce::Label::textColourId, theme::textDim);
         body_.addChildComponent (empty_);
     }
 
-    /** 작업 화면으로 (프로젝트를 열었거나 만들었을 때). */
+    /** Ir a la pantalla de trabajo (cuando se abre o crea un proyecto). */
     std::function<void()> onEnter;
     std::function<void()> onSettings, onAudioSettings;
-    /** 따라 하기 목록 · 첫 곡 따라 하기 시작 */
+    /** Lista de tutoriales · Inicio del tutorial de la primera canción */
     std::function<void()> onGuides, onFirstSong;
-    /** 이름 바꾸기 · 내보내기 같은 안쪽 화면 (MainComponent 가 겹침 화면으로 띄운다). */
+    /** Pantallas internas como cambiar nombre o exportar (MainComponent las muestra superpuestas). */
     std::function<void (std::unique_ptr<ui::Sheet>)> showSheet;
-    /** 다른 앱에서 공유한 파일로 새 곡을 연다 ('파일로 시작' 과 같은 길). after: 파일을 다 읽은 뒤 */
+    /** Abre una nueva canción con archivos compartidos desde otra app (misma ruta que 'Empezar desde archivo'). after: después de leer los archivos */
     void openFiles (std::vector<FileTransfer::Picked> files, std::function<void()> after)
     {
         if (! files.empty())
             startFromFile (std::move (files), std::move (after));
     }
-    /** 짧은 알림. */
+    /** Notificación breve. */
     std::function<void (const juce::String&)> notify;
 
-    /** 목록을 다시 읽는다 (보일 때마다). */
+    /** Vuelve a cargar la lista (cada vez que se muestra). */
     void refresh()
     {
         files_ = session_.listProjects();
@@ -428,14 +428,14 @@ public:
         for (auto& f : files_)
             infos_.push_back (Session::readProjectInfo (f));
         continue_.setProject (session_.currentFile(), Session::readProjectInfo (session_.currentFile()));
-        allLabel_.setText (ui::u8 ("모든 프로젝트 (") + juce::String (files_.size()) + ")", juce::dontSendNotification);
-        // 옛 Pulse 에 곡이 있는지: 앱을 켜고 한 번만 찾아본다 (그 뒤로는 설정에서)
+        allLabel_.setText (ui::u8 ("Todos los proyectos (") + juce::String (files_.size()) + ")", juce::dontSendNotification);
+        // Comprobar si hay canciones en el antiguo Pulse: buscar solo una vez al abrir la app (luego desde configuración)
         if (! edition::gplParts && ! std::exchange (lookedForOld_, true) && ! moveIn_.closed())
             moveIn_.button().look();
         rebuild();
     }
 
-    /** 새 앱이 나와 있다 (공개판에서만): 카드를 보인다 */
+    /** Hay una nueva app disponible (solo versión pública): mostrar la tarjeta */
     void offerNewApp()
     {
         newApp_.offered = true;
@@ -443,7 +443,7 @@ public:
             layoutBody();
     }
 
-    // ---- 시험용 ----
+    // ---- Para pruebas ----
     int numCards() const { return cards_.size(); }
     ProjectCard* card (int i) const { return cards_[i]; }
     int numTemplates() const { return tiles_.size(); }
@@ -492,7 +492,7 @@ private:
         const auto inner = width - pad * 2;
         int y = space::s;
 
-        // 알림 카드는 한 번에 하나만: 옮길 곡이 있으면 그것부터
+        // Solo una tarjeta de aviso a la vez: prioridad a las canciones para importar
         const std::pair<NoticeCard*, bool> cards[] = { { &moveIn_, moveIn_.wanted() }, { &newApp_, newApp_.wanted() }, { &welcome_, welcome_.wanted() } };
         auto shown = false;
         for (const auto& [card, wanted] : cards)
@@ -503,7 +503,7 @@ private:
             shown = true;
             const auto h = card->heightFor (inner);
             card->setBounds (pad, y, inner, h);
-            card->resized(); // 글만 바뀌어도 단추의 자리가 달라진다
+            card->resized(); // La posición del botón cambia aunque solo cambie el texto
             y += h + space::m;
         }
 
@@ -513,7 +513,7 @@ private:
 
         newLabel_.setBounds (pad, y, inner, 24);
         y += 24 + space::s;
-        // 틀 칸: 들어가는 만큼 한 줄에, 여러 줄이면 줄마다 고르게 (일곱이면 4 + 3, 끝줄에 하나만 남지 않게)
+        // Casillas de plantillas: tantas como quepan en una línea, distribuidas uniformemente si hay varias líneas (ej. 7 -> 4 + 3, para no dejar solo uno en la última)
         const auto maxCols = juce::jlimit (2, tiles_.size(), (inner + space::m) / (150 + space::m));
         const auto rows = (tiles_.size() + maxCols - 1) / maxCols;
         const auto cols = juce::jmax (2, (tiles_.size() + rows - 1) / rows);
@@ -548,13 +548,13 @@ private:
         empty_.setBounds (pad, y, inner, size::row);
         y += cards_.isEmpty() ? size::row : ((cards_.size() + cardCols - 1) / cardCols) * (cardH + space::m);
 
-        // 찾기 칸을 누른 동안은 아래에 화면 키보드만큼 자리를 둬 칸을 키보드 위로 올릴 수 있게
+        // Mientras se pulsa la casilla de búsqueda, dejar espacio abajo para el teclado en pantalla y poder subir la casilla
         const auto keyboardRoom = searchFocused_ ? view_.getHeight() : 0;
         body_.setSize (width, juce::jmax (view_.getHeight(), y + space::xl + keyboardRoom));
     }
 
 public:
-    /** 화면 키보드가 있는 기기: 찾기 칸을 누르면 칸을 화면 위쪽으로 올린다 (키보드가 아래 반을 덮어 칸이 가려졌다). */
+    /** Dispositivos con teclado en pantalla: al pulsar la casilla de búsqueda, subirla hacia arriba (el teclado cubre la mitad inferior y la oculta). */
     bool liftSearchForKeyboard =
        #if JUCE_ANDROID || JUCE_IOS
         true;
@@ -590,7 +590,7 @@ private:
         for (auto i : order)
         {
             auto* c = cards_.add (new ProjectCard (files_[i], infos_[(size_t) i], files_[i] == session_.currentFile()));
-            // 카드의 손가락 처리 도중에 목록을 다시 만들면 그 카드가 지워지므로, 처리가 끝난 다음에 한다
+            // Si se reconstruye la lista mientras se procesa el toque en una tarjeta, esa tarjeta se borraría; hacerlo después de terminar
             c->onOpen = [this] (ProjectCard& card)
             {
                 juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<HomeScreen> (this), f = card.file()]
@@ -614,10 +614,10 @@ private:
         if (f == session_.currentFile() || session_.open (f))
         {
             enter();
-            say (session_.takeRecoveryMessage()); // 백업으로 되살렸거나, 이 앱에 없는 악기를 바꿨으면
+            say (session_.takeRecoveryMessage()); // Si se recuperó desde copia de seguridad o se cambiaron instrumentos no presentes en esta app
         }
         else
-            say (ui::u8 ("파일을 열지 못했어요."));
+            say (ui::u8 ("No se pudo abrir el archivo."));
     }
 
     void create (Session::ProjectTemplate kind)
@@ -626,19 +626,19 @@ private:
         enter();
     }
 
-    /** 파일로 시작: 오디오 · 휴대폰 녹음 · 동영상 소리 · MIDI · LMMS 는 새 곡에 넣고, 다른 DAW 의 곡(DAWproject)은 그대로 연다.
-        종류는 파일을 보고 안다. 고르기를 취소하면 아무것도 바뀌지 않는다.
-        given: 이미 정해진 파일 (다른 앱에서 공유). after 는 읽기를 마친 뒤 한 번 (임시 파일 치우기). */
+    /** Empezar desde archivo: Audio · Grabación móvil · Sonido de video · MIDI · LMMS se insertan en una nueva canción; las canciones de otros DAW (DAWproject) se abren tal cual.
+        El tipo se detecta mirando el archivo. Si se cancela la selección, no cambia nada.
+        given: archivos ya seleccionados (compartidos desde otra app). after se ejecuta una vez tras terminar la lectura (limpieza de archivos temporales). */
     void startFromFile (std::vector<FileTransfer::Picked> given = {}, std::function<void()> after = {})
     {
         const auto previous = session_.currentFile();
         auto made = std::make_shared<juce::File>();
-        // 파일을 고른 다음에 빈 곡을 만든다 (고르기를 취소하면 아무것도 바뀌지 않는다)
+        // Crear canción vacía después de elegir el archivo (si se cancela, no cambia nada)
         transfer_.beforeUse = [this, made]
         {
             session_.newProject (Session::ProjectTemplate::empty);
             *made = session_.currentFile();
-            for (auto* t : session_.tracks()) // 기본 건반 트랙은 지운다 (파일에서 트랙이 들어온다)
+            for (auto* t : session_.tracks()) // Borrar la pista de teclado predeterminada (las pistas vendrán del archivo)
                 session_.deleteTrack (*t);
             session_.undoManager().clearUndoHistory();
         };
@@ -649,7 +649,7 @@ private:
             if (ok)
             {
                 session_.save();
-                // 곡 이름은 첫 파일의 이름으로 ("Untitled 7" 이 쌓이지 않게). 같은 이름이 있으면 번호를 붙인다
+                // Nombre de la canción basado en el primer archivo (para evitar acumular "Untitled 7"). Si existe mismo nombre, añadir número
                 if (const auto name = transfer_.firstName(); name.isNotEmpty() && session_.currentFile() == *made)
                     for (int i = 1; i < 100; ++i)
                         if (session_.renameProject (session_.currentFile(), i == 1 ? name : name + " " + juce::String (i)))
@@ -658,7 +658,7 @@ private:
                 say (message);
                 return;
             }
-            // 못 넣었으면 원래 곡으로 돌아가고 만든 빈 곡을 지운다
+            // Si falló la importación, volver a la canción original y borrar la vacía creada
             if (previous.existsAsFile() && *made != juce::File() && session_.open (previous))
                 session_.deleteProject (*made);
             refresh();
@@ -674,18 +674,18 @@ private:
     {
         juce::PopupMenu m;
         m.addSectionHeader (f.getFileNameWithoutExtension());
-        m.addItem (ui::u8 ("열기"), [this, f] { open (f); });
-        m.addItem (ui::u8 ("이름 바꾸기…"), [this, f] { rename (f); });
-        m.addItem (ui::u8 ("복제"), [this, f]
+        m.addItem (ui::u8 ("Abrir"), [this, f] { open (f); });
+        m.addItem (ui::u8 ("Cambiar nombre…"), [this, f] { rename (f); });
+        m.addItem (ui::u8 ("Duplicar"), [this, f]
         {
             const auto copy = session_.duplicateProject (f);
             if (copy.existsAsFile())
                 thumbs::copy (f, copy, false);
             refresh();
-            say (copy.existsAsFile() ? copy.getFileNameWithoutExtension() + ui::u8 (" 을(를) 만들었어요.") : ui::u8 ("복제하지 못했어요."));
+            say (copy.existsAsFile() ? copy.getFileNameWithoutExtension() + ui::u8 (" creado.") : ui::u8 ("No se pudo duplicar."));
         });
         m.addSeparator();
-        m.addItem (ui::u8 ("삭제…"), [this, f] { confirmDelete (f); });
+        m.addItem (ui::u8 ("Eliminar…"), [this, f] { confirmDelete (f); });
         ui::showMenu (m, juce::PopupMenu::Options().withTargetComponent (&target).withStandardItemHeight (theme::size::row));
     }
 
@@ -693,9 +693,9 @@ private:
     {
         auto page = std::make_unique<ProjectRenamePage> (f.getFileNameWithoutExtension());
         auto* p = page.get();
-        auto sheet = std::make_unique<ui::Sheet> (ui::u8 ("이름 바꾸기"), std::move (page));
+        auto sheet = std::make_unique<ui::Sheet> (ui::u8 ("Cambiar nombre"), std::move (page));
         auto* s = sheet.get();
-        sheet->setAction (ui::u8 ("완료"), [this, f, p, s]
+        sheet->setAction (ui::u8 ("Hecho"), [this, f, p, s]
         {
             const auto target = f.getSiblingFile (juce::File::createLegalFileName (p->text().trim()) + f.getFileExtension());
             const auto ok = session_.renameProject (f, p->text());
@@ -703,7 +703,7 @@ private:
                 thumbs::copy (f, target, true);
             s->close();
             refresh();
-            say (ok ? ui::u8 ("이름을 바꿨어요.") : ui::u8 ("같은 이름의 프로젝트가 이미 있어요."));
+            say (ok ? ui::u8 ("Nombre cambiado.") : ui::u8 ("Ya existe un proyecto con ese nombre."));
         });
         if (showSheet)
             showSheet (std::move (sheet));
@@ -713,10 +713,10 @@ private:
     {
         juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                           .withIconType (juce::MessageBoxIconType::WarningIcon)
-                                          .withTitle (ui::u8 ("프로젝트 삭제"))
-                                          .withMessage (f.getFileNameWithoutExtension() + ui::u8 (" 을(를) 지울까요? 되돌릴 수 없어요."))
-                                          .withButton (ui::u8 ("삭제"), 1)
-                                          .withButton (ui::u8 ("취소"), 0)
+                                          .withTitle (ui::u8 ("Eliminar proyecto"))
+                                          .withMessage (f.getFileNameWithoutExtension() + ui::u8 (" ¿Eliminar? Esta acción no se puede deshacer."))
+                                          .withButton (ui::u8 ("Eliminar"), 1)
+                                          .withButton (ui::u8 ("Cancelar"), 0)
                                           .withAssociatedComponent (this),
                                       [safe = juce::Component::SafePointer<HomeScreen> (this), f] (int result)
                                       {
@@ -727,7 +727,7 @@ private:
 
     void deleteProject (const juce::File& f)
     {
-        // 열려 있는 곡이면 먼저 다른 곡을 연다 (가장 최근 것, 없으면 빈 곡을 만든다)
+        // Si es la canción abierta, abrir primero otra (la más reciente, o crear una vacía si no hay ninguna)
         if (f == session_.currentFile())
         {
             bool moved = false;
@@ -742,20 +742,20 @@ private:
         }
         const auto ok = session_.deleteProject (f);
         refresh();
-        say (ok ? ui::u8 ("삭제했어요.") : ui::u8 ("지우지 못했어요."));
+        say (ok ? ui::u8 ("Eliminado.") : ui::u8 ("No se pudo eliminar."));
     }
 
     void showExportMenu (juce::Component& target)
     {
         juce::PopupMenu m;
-        m.addItem (ui::u8 ("오디오 (WAV · FLAC · OGG · 스템)…"), [this] { showExportPage(); });
-        m.addItem (ui::u8 ("MIDI 파일 (모든 트랙)…"), [this] { transfer_.exportMidi (nullptr, [this] (bool, const juce::String& msg) { say (msg); }); });
+        m.addItem (ui::u8 ("Audio (WAV · FLAC · OGG · Stems)…"), [this] { showExportPage(); });
+        m.addItem (ui::u8 ("Archivo MIDI (todas las pistas)…"), [this] { transfer_.exportMidi (nullptr, [this] (bool, const juce::String& msg) { say (msg); }); });
         juce::PopupMenu song;
         transfer_.addScoreItems (song, {}, [this] (bool, const juce::String& msg) { say (msg); });
-        m.addSubMenu (ui::u8 ("노래 파일 (음과 가사)"), song);
-        m.addSectionHeader (ui::u8 ("다른 DAW로"));
+        m.addSubMenu (ui::u8 ("Archivo de canción (notas y letra)"), song);
+        m.addSectionHeader (ui::u8 ("A otro DAW"));
         m.addItem (ui::u8 ("DAWproject (Bitwig · Studio One · Cubase)…"), [this] { transfer_.exportForDaw (false, [this] (bool, const juce::String& msg) { say (msg); }); });
-        m.addItem (ui::u8 ("Reaper 프로젝트 (.rpp + 오디오)…"), [this] { transfer_.exportForDaw (true, [this] (bool, const juce::String& msg) { say (msg); }); });
+        m.addItem (ui::u8 ("Proyecto Reaper (.rpp + audio)…"), [this] { transfer_.exportForDaw (true, [this] (bool, const juce::String& msg) { say (msg); }); });
         ui::showMenu (m, juce::PopupMenu::Options().withTargetComponent (&target).withStandardItemHeight (theme::size::row));
     }
 
@@ -763,13 +763,13 @@ private:
     {
         auto page = std::make_unique<ExportPage> (notices::forSession (session_));
         auto* p = page.get();
-        auto sheet = std::make_unique<ui::Sheet> (ui::u8 ("오디오 내보내기"), std::move (page));
+        auto sheet = std::make_unique<ui::Sheet> (ui::u8 ("Exportar audio"), std::move (page));
         auto* s = sheet.get();
         p->onShowNotices = [s] (const std::vector<notices::Item>& items)
         {
-            s->push (ui::u8 ("악기 라이선스 고지"), std::make_unique<notices::NoticePage> (items));
+            s->push (ui::u8 ("Aviso de licencia de instrumentos"), std::make_unique<notices::NoticePage> (items));
         };
-        sheet->setAction (ui::u8 ("내보내기"), [this, p, s]
+        sheet->setAction (ui::u8 ("Exportar"), [this, p, s]
         {
             const auto o = p->chosen();
             const auto stems = p->stems();
@@ -788,7 +788,7 @@ private:
 
     Session& session_;
     juce::Label title_;
-    juce::TextButton audio_ { ui::u8 ("오디오") }, guides_ { ui::u8 ("따라 하기") };
+    juce::TextButton audio_ { ui::u8 ("Audio") }, guides_ { ui::u8 ("Tutorial") };
     WelcomeCard welcome_;
     MoveInCard moveIn_;
     NewAppCard newApp_;
@@ -807,7 +807,7 @@ private:
     };
     SearchBox search_;
     bool searchFocused_ = false;
-    ui::Segmented sort_ { juce::StringArray { juce::String::fromUTF8 ("최근"), juce::String::fromUTF8 ("이름") } };
+    ui::Segmented sort_ { juce::StringArray { juce::String::fromUTF8 ("Reciente"), juce::String::fromUTF8 ("Nombre") } };
     juce::Array<juce::File> files_;
     std::vector<Session::ProjectInfo> infos_;
     juce::OwnedArray<ProjectCard> cards_;
