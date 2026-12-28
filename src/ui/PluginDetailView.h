@@ -8,24 +8,27 @@
 namespace pd
 {
 
-/** 플러그인 영역 안에 붙여 띄운 플러그인 화면.
-    머리줄: 뒤로 · 이름 · 프리셋(◀ 이름 ▶) · 켜기/끄기 · 자체 화면/파라미터 · 크게 보기 */
+/** Pantalla de plugin acoplada dentro del área de plugins.
+Barra superior: Atrás · Nombre · Preset (◀ nombre ▶) · Encender/Apagar · Pantalla propia/Parámetros · Ampliar */
 class PluginDetailView : public juce::Component, private juce::Timer
 {
 public:
-    /** 보기: 간단히(악기 핵심 노브·프리셋·건반) / 화면(플러그인 자체 화면) / 파라미터(전체 목록). */
+    /* Vista: Rápida (knobs principales del instrumento · preset · teclado) / Pantalla (pantalla propia del plugin) / Parámetros (lista completa). */
     enum class View { quick = 0, native = 1, params = 2 };
 
     PluginDetailView (Session& s, te::AudioTrack& track, te::Plugin& plugin, EditorPtr nativeEditor, View requested = View::params)
         : session_ (s), plugin_ (&plugin), trackId_ (track.itemID), colour_ (track.getColour()), name_ (plugin.getName())
     {
         setOpaque (true);
-        // 이 플러그인 화면(자체 GUI 포함)에서 손잡이를 잡고 놓는 것을 오토메이션 쓰기가 알 수 있게
+
+        // Para que la escritura de automatización sepa que se está agarrando y soltando un knob en esta pantalla de plugin (incluyendo GUI propia)
         session_.watchPluginGestures (plugin);
+
         native_ = nativeEditor != nullptr;
-        // 자체 화면이 없는 4OSC 와 우리 악기 · 이펙트는 Pulse 가 그린 화면을 '화면' 으로 쓴다
+
+        // 4OSC sin pantalla propia y nuestros instrumentos · efectos usan la pantalla dibujada por Pulse como 'Pantalla'
         const auto pulseScreen = hasPulseScreen (plugin);
-        canShowNative_ = pulseScreen || hasNativeEditor (plugin); // Wine 너머 플러그인도 (앱 안 그림 화면)
+        canShowNative_ = pulseScreen || hasNativeEditor (plugin); // También plugins a través de Wine (pantalla dibujada dentro de la app)
         isInstrument_ = s.instrumentOf (track) == &plugin;
         pulseScreen_ = ! native_ && pulseScreen && requested == View::native;
         view_ = native_ || pulseScreen_ ? View::native : (requested == View::quick && isInstrument_ ? View::quick : View::params);
@@ -40,10 +43,11 @@ public:
             body_ = std::make_unique<QuickView> (s, plugin);
         else
             body_ = std::make_unique<GenericParameterView> (plugin);
+
         addAndMakeVisible (*body_);
 
         addAndMakeVisible (back_);
-        back_.setTooltip (juce::String::fromUTF8 ("플러그인 목록으로"));
+        back_.setTooltip (juce::String::fromUTF8 ("Volver a la lista de plugins"));
         back_.onClick = [this] { if (onBack) onBack(); };
 
         addAndMakeVisible (power_);
@@ -51,7 +55,7 @@ public:
         power_.setToggleState (plugin.isEnabled(), juce::dontSendNotification);
         power_.onClick = [this] { session_.setPluginEnabled (*plugin_, power_.getToggleState()); repaint(); };
 
-        // 프리셋 버튼은 늘 둔다 (저장·가져오기·내보내기). 플러그인 자체 프로그램이 있으면 ◀ ▶도.
+        // El botón de preset siempre está presente (guardar · importar · exportar). Si el plugin tiene programas propios, también ◀ ▶.
         addAndMakeVisible (program_);
         program_.onClick = [this]
         {
@@ -59,6 +63,7 @@ public:
                              [safe = juce::Component::SafePointer<PluginDetailView> (this)] { if (safe != nullptr) safe->updateProgram(); });
         };
         updateProgram();
+
         hasPrograms_ = ! session_.programNames (plugin).isEmpty();
         if (hasPrograms_)
         {
@@ -69,25 +74,26 @@ public:
             updateProgram();
         }
 
-        // 보기 바꾸기: 있는 것만 칸으로
+        // Cambio de vista: solo las disponibles como segmentos
         if (isInstrument_)
             views_.add (View::quick);
         if (canShowNative_)
             views_.add (View::native);
         views_.add (View::params);
+
         if (views_.size() > 1)
         {
             juce::StringArray names;
             for (auto v : views_)
-                names.add (v == View::quick ? juce::String::fromUTF8 ("간단히") : v == View::native ? juce::String::fromUTF8 ("화면")
-                                                                                                      : juce::String::fromUTF8 ("파라미터"));
+                names.add (v == View::quick ? juce::String::fromUTF8 ("Rápido") : v == View::native ? juce::String::fromUTF8 ("Pantalla")
+                                                                                                      : juce::String::fromUTF8 ("Parámetros"));
             mode_ = std::make_unique<ui::Segmented> (names);
             mode_->setSelected (views_.indexOf (view_));
             mode_->onChange = [this] (int i) { if (onSwitchView) onSwitchView (views_[i]); };
             addAndMakeVisible (*mode_);
         }
 
-        // 악기 자체 화면·파라미터 보기 아래: 루프로 듣고 건반으로 소리 잡기 (간단히 보기에는 건반이 이미 있다)
+        // Debajo de la vista propia del instrumento · parámetros: escuchar en bucle y capturar notas con el teclado (la vista rápida ya tiene teclado)
         if (isInstrument_ && view_ != View::quick)
         {
             audition_ = std::make_unique<AuditionBar> (s);
@@ -95,11 +101,11 @@ public:
             addAndMakeVisible (*audition_);
         }
 
-        // 사이드체인: 받을 수 있는 플러그인(컴프레서 등)만. 고른 트랙의 소리로 이 플러그인을 움직인다
+        // Sidechain: solo plugins que pueden recibirlo (compresores, etc.). Mover este plugin con el sonido de la pista seleccionada
         if (session_.canSidechain (*plugin_))
         {
             ui::style (sidechain_, ui::Variant::secondary);
-            sidechain_.setTooltip (juce::String::fromUTF8 ("사이드체인 — 다른 트랙(킥 같은)의 소리로 이 플러그인을 움직여요"));
+            sidechain_.setTooltip (juce::String::fromUTF8 ("Sidechain — Mover este plugin con el sonido de otra pista (como el kick)"));
             sidechain_.onClick = [this] { showSidechainMenu(); };
             addAndMakeVisible (sidechain_);
             refreshSidechain();
@@ -112,7 +118,7 @@ public:
         }
 
         addAndMakeVisible (maximize_);
-        maximize_.setTooltip (juce::String::fromUTF8 ("크게 보기"));
+        maximize_.setTooltip (juce::String::fromUTF8 ("Vista ampliada"));
         maximize_.onClick = [this] { if (onToggleMaximize) onToggleMaximize(); };
 
         startTimerHz (4);
@@ -121,12 +127,13 @@ public:
     ~PluginDetailView() override
     {
         tools_.reset();
-        body_.reset(); // 자체 화면을 플러그인보다 먼저 지운다
+        body_.reset(); // La pantalla propia se destruye antes que el plugin
         session_.unwatchPluginGestures (*plugin_);
     }
 
     std::function<void()> onBack, onToggleMaximize;
     std::function<void (View)> onSwitchView;
+
     View view() const { return view_; }
     ui::Segmented* viewControl() { return mode_.get(); }
     QuickView* quickView() { return dynamic_cast<QuickView*> (body_.get()); }
@@ -136,20 +143,22 @@ public:
     te::EditItemID trackId() const { return trackId_; }
     te::Plugin& plugin() { return *plugin_; }
     bool isNative() const { return native_; }
-    /** 플러그인 화면 (자체 화면이거나 Pulse 가 그린 신스 화면): 크게 연다. */
+
+    /** Pantalla del plugin (pantalla propia o pantalla de sinte dibujada por Pulse): abrir en grande. */
     bool isOwnScreen() const { return native_ || pulseScreen_; }
+
     FourOscScreen* fourOscScreen() { return dynamic_cast<FourOscScreen*> (body_.get()); }
     WaveScreen* waveScreen() { return dynamic_cast<WaveScreen*> (body_.get()); }
     ReverbScreen* reverbScreen() { return dynamic_cast<ReverbScreen*> (body_.get()); }
     TuneScreen* tuneScreen() { return dynamic_cast<TuneScreen*> (body_.get()); }
     VoiceScreen* voiceScreen() { return dynamic_cast<VoiceScreen*> (body_.get()); }
     GraphScreen* graphScreen() { return dynamic_cast<GraphScreen*> (body_.get()); }
-    bool pluginStillExists() const { return plugin_->getOwnerTrack() != nullptr; }
 
+    bool pluginStillExists() const { return plugin_->getOwnerTrack() != nullptr; }
     EmbeddedEditorHolder* nativeHolder() { return native_ ? static_cast<EmbeddedEditorHolder*> (body_.get()) : nullptr; }
 
-    /** 자체 화면이 앱 화면과 따로인 Surface 에 그리는지 (OpenGL 플러그인 · Windows 플러그인 화면). OpenGL 은 숨기면 문맥이
-        떨어지므로 한 번 본 것은 기억하고, 막 연 뒤 잠깐(문맥이 붙기 전)은 그렇다고 본다. */
+    /** Si la pantalla propia dibuja en una Surface separada de la pantalla de la app (plugins OpenGL · pantalla de plugins Windows).
+        OpenGL pierde el contexto si se oculta, así que se recuerda lo visto una vez, y justo después de abrir (antes de que se conecte el contexto) también se considera así. */
     bool editorUsesOpenGL()
     {
         auto* holder = nativeHolder();
@@ -161,29 +170,34 @@ public:
             usesGL_ = true;
         return usesGL_ || juce::Time::getMillisecondCounter() - createdAt_ < 800;
     }
-    /** 아직 뜨는 중인 Windows 플러그인: 자체 화면이 생기면 그 화면으로 바꾼다. */
+
+    /** Plugin Windows aún cargando: cuando aparezca la pantalla propia, cambiar a esa vista. */
     void switchToScreenWhenReady() { screenWhenReady_ = true; }
+
     GenericParameterView* parameterView() { return view_ == View::params ? static_cast<GenericParameterView*> (body_.get()) : nullptr; }
+
     juce::Button& programButton() { return program_; }
     juce::Button& maximizeButton() { return maximize_; }
-    /** 자체 화면 옆의 도구 줄 (조작 · 옮기기 · 크게 · 작게). 키워 볼 수 없는 화면이면 nullptr. */
+
+    /** Barra de herramientas al lado de la pantalla propia (manejar · mover · ampliar · reducir). nullptr si la pantalla no se puede ampliar. */
     ScreenTools* screenTools() { return tools_ != nullptr && tools_->isVisible() ? tools_.get() : nullptr; }
+
     juce::Button& backButton() { return back_; }
 
     void setMaximized (bool m)
     {
         maximize_.setIcon (m ? icons::Kind::collapse : icons::Kind::expand);
-        maximize_.setTooltip (m ? juce::String::fromUTF8 ("원래 크기") : juce::String::fromUTF8 ("크게 보기"));
+        maximize_.setTooltip (m ? juce::String::fromUTF8 ("Tamaño original") : juce::String::fromUTF8 ("Vista ampliada"));
     }
 
-    /** 창 전체를 혼자 쓰는 중인지 (MainComponent::soloPlugin). */
+    /** Si está usando toda la ventana solo (MainComponent::soloPlugin). */
     void setAlone (bool alone)
     {
         if (std::exchange (alone_, alone) != alone && tools_ != nullptr)
             tools_->setPlayShown (alone);
     }
 
-    /** 다른 창이 위를 덮을 때 자체 화면을 숨긴다 (OpenGL 화면은 위에 그린 것을 뚫고 보이므로). */
+    /** Cuando otra ventana cubre esta, ocultar la pantalla propia (las pantallas OpenGL se ven a través de lo dibujado encima). */
     void setBodyHidden (bool hidden)
     {
         if (body_ != nullptr)
@@ -195,7 +209,6 @@ public:
         g.fillAll (theme::background);
         auto header = getLocalBounds().removeFromTop (narrow() ? 2 * headerHeight - 6 : headerHeight);
         paintMenuBarLike (g, header);
-
         g.setColour (colour_);
         g.fillRoundedRectangle (juce::Rectangle<float> ((float) nameArea_.getX(), (float) nameArea_.getCentreY() - 5.0f, 10.0f, 10.0f), 3.0f);
         g.setColour (plugin_->isEnabled() ? theme::text : theme::textDim);
@@ -211,18 +224,24 @@ public:
 
         back_.setBounds (header.removeFromLeft (button + 8));
         header.removeFromLeft (6);
+
         maximize_.setBounds (header.removeFromRight (button + 4));
         header.removeFromRight (6);
+
         power_.setBounds (header.removeFromRight (button + 4));
         header.removeFromRight (6);
+
         const auto first = header;
-        if (narrow()) // 세워 든 폰: 이름 · 켜기는 위에, 프리셋 · 보기는 아래 줄에
+
+        if (narrow()) // Teléfono en vertical: nombre · encendido arriba, preset · vista abajo
             header = r.removeFromTop (headerHeight - 6).reduced (8, 2);
+
         if (mode_ != nullptr)
         {
             mode_->setBounds (header.removeFromRight ((getWidth() < 760 ? 62 : 80) * views_.size()).reduced (0, 2));
             header.removeFromRight (8);
         }
+
         if (sidechain_.isVisible())
         {
             sidechain_.setBounds (header.removeFromRight (juce::jlimit (90, 170, header.getWidth() / 4)).reduced (0, 2));
@@ -230,7 +249,7 @@ public:
         }
 
         {
-            // 좁으면 이름 칸을 줄이고 프리셋을 넓게. 그래도 모자라면 ◀ ▶ 를 빼고, 이름이 읽힐 자리도 없으면 다 숨긴다 (◀ ▶ 만 남으면 무엇을 넘기는지 모른다)
+            // Si es estrecho, reducir el espacio del nombre y dar más al preset. Si aún así no cabe, quitar ◀ ▶, y si no hay sitio ni para el nombre, ocultar todo (si solo quedan ◀ ▶ no se sabe qué se está cambiando)
             const auto shown = header.getWidth() >= 70;
             const auto arrows = hasPrograms_ && header.getWidth() >= 2 * (button + 4) + 64;
             program_.setVisible (shown);
@@ -253,44 +272,53 @@ public:
         }
 
         nameArea_ = narrow() ? first : header;
+
         if (audition_ != nullptr)
         {
             audition_->setForcedFold (getHeight() < 400);
             audition_->setBounds (r.removeFromBottom (audition_->preferredHeight()));
         }
+
         if (screenTools() != nullptr)
             tools_->setBounds (r.removeFromRight (ScreenTools::width));
+
         body_->setBounds (r);
     }
 
     AuditionBar* auditionBar() { return audition_.get(); }
-    /** 이 화면 아래에 펴 놓은 건반 (없거나 접혀 있으면 nullptr). 알림이 이 위로 비켜 뜬다 */
+
+    /** Teclado desplegado debajo de esta pantalla (si no hay o está plegado, nullptr). Las notificaciones se colocan encima de esto. */
     const juce::Component* keysShown()
     {
         if (audition_ != nullptr)
             return audition_->isVisible() && audition_->getHeight() > ui::FoldStrip::thickness ? audition_.get() : nullptr;
+
         const juce::Component* keys = nullptr;
         if (auto* quick = quickView())
             keys = &quick->keys();
         else if (auto* sounds = soundsView())
             keys = &sounds->keyboard();
+
         return keys != nullptr && keys->isVisible() ? keys : nullptr;
     }
+
     juce::TextButton& sidechainButton() { return sidechain_; }
 
     void refreshSidechain()
     {
         auto* source = session_.sidechainSource (*plugin_);
-        sidechain_.setButtonText (source != nullptr ? juce::String::fromUTF8 ("SC: ") + source->getName() : juce::String::fromUTF8 ("사이드체인"));
+        sidechain_.setButtonText (source != nullptr ? juce::String::fromUTF8 ("SC: ") + source->getName() : juce::String::fromUTF8 ("Sidechain"));
         ui::style (sidechain_, source != nullptr ? ui::Variant::primary : ui::Variant::secondary);
     }
 
     void showSidechainMenu()
     {
         juce::PopupMenu m;
-        m.addSectionHeader (juce::String::fromUTF8 ("사이드체인 소스"));
+        m.addSectionHeader (juce::String::fromUTF8 ("Fuente de sidechain"));
         auto* current = session_.sidechainSource (*plugin_);
-        m.addItem (juce::String::fromUTF8 ("끄기"), current != nullptr, current == nullptr, [this] { session_.setSidechainSource (*plugin_, nullptr); refreshSidechain(); });
+
+        m.addItem (juce::String::fromUTF8 ("Apagar"), current != nullptr, current == nullptr, [this] { session_.setSidechainSource (*plugin_, nullptr); refreshSidechain(); });
+
         for (auto* t : session_.tracks())
             if (t != plugin_->getOwnerTrack())
                 m.addItem (t->getName(), true, t == current, [this, id = t->itemID]
@@ -299,11 +327,13 @@ public:
                         session_.setSidechainSource (*plugin_, track);
                     refreshSidechain();
                 });
+
         ui::showMenu (m, juce::PopupMenu::Options().withTargetComponent (sidechain_).withStandardItemHeight (44));
     }
 
     static constexpr int headerHeight = 52;
-    /** 세워 든 휴대폰: 머리줄을 둘로 (트랙과 나눠 볼 때도. 아주 낮을 때만 한 줄) */
+
+    /** Teléfono en vertical: barra superior en dos filas (también al dividir con las pistas. Solo una fila cuando es muy bajo) */
     bool narrow() const { return getWidth() < 480 && getHeight() > 340; }
 
 private:
@@ -357,16 +387,20 @@ private:
     void timerCallback() override
     {
         refreshTools();
-        // 열 때는 플러그인이 아직 뜨는 중이라 '화면' 칸이 없었다: 생기면 다시 만든다 (원하면 바로 그 화면으로)
+
+        // Al abrir, el plugin aún estaba cargando y no había casilla 'Pantalla': cuando aparezca, volver a crearla (para ir directamente a esa vista si se desea)
         if (! canShowNative_ && onSwitchView != nullptr && hasNativeEditor (*plugin_))
         {
             canShowNative_ = true;
             onSwitchView (screenWhenReady_ ? View::native : view_);
             return;
         }
+
         updateProgram();
+
         if (sidechain_.isVisible())
-            refreshSidechain(); // 되돌리기 등으로 바뀌었을 수 있다
+            refreshSidechain(); // Puede haber cambiado por deshacer, etc.
+
         if (power_.getToggleState() != plugin_->isEnabled())
         {
             power_.setToggleState (plugin_->isEnabled(), juce::dontSendNotification);
@@ -375,25 +409,31 @@ private:
     }
 
     Session& session_;
-    te::Plugin::Ptr plugin_; // 화면이 떠 있는 동안 플러그인이 지워지지 않게
+    te::Plugin::Ptr plugin_; // Para que el plugin no se borre mientras la pantalla está abierta
     const te::EditItemID trackId_;
     juce::Colour colour_;
     juce::String name_;
+
     bool native_ = false, canShowNative_ = false, usesGL_ = false, isInstrument_ = false, pulseScreen_ = false;
-    bool hasPrograms_ = false; // 플러그인이 가진 프리셋 (◀ ▶)
+    bool hasPrograms_ = false; // Presets del plugin (◀ ▶)
     View view_ = View::params;
     bool screenWhenReady_ = false;
+
     juce::Array<View> views_;
     std::unique_ptr<ui::Segmented> mode_;
     std::unique_ptr<AuditionBar> audition_;
+
     const juce::uint32 createdAt_ = juce::Time::getMillisecondCounter();
     std::unique_ptr<juce::Component> body_;
     juce::Rectangle<int> nameArea_;
+
     IconButton back_ { "Back", icons::Kind::back }, power_ { "Bypass", icons::Kind::power, true },
                prev_ { "Previous preset", icons::Kind::left }, next_ { "Next preset", icons::Kind::right },
                maximize_ { "Maximize", icons::Kind::expand };
+
     juce::TextButton program_, sidechain_;
     std::unique_ptr<ScreenTools> tools_;
+
     bool alone_ = false;
 };
 
