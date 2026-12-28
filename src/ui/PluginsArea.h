@@ -6,7 +6,7 @@
 namespace pd
 {
 
-/** 플러그인 타일 하나: 이름 · 켜기/끄기 · 노브 몇 개 · 순서 · 빼기 · 전체 편집. */
+/** Un mosaico de plugin: nombre · activar/desactivar · algunos controles · orden · quitar · edición completa. */
 class PluginTile : public juce::Component, private juce::Timer
 {
 public:
@@ -21,10 +21,10 @@ public:
         else if (auto id = builtInIdOf (p); id.isNotEmpty())
             source_ = findBuiltIn (id)->licence + juce::String::fromUTF8 (" · ") + findBuiltIn (id)->manufacturer;
         else if (auto* ext = dynamic_cast<te::ExternalPlugin*> (&p))
-            source_ = (ext->desc.pluginFormatName == bridge::formatName ? juce::String::fromUTF8 ("VST3 브리지") : ext->desc.pluginFormatName)
+            source_ = (ext->desc.pluginFormatName == bridge::formatName ? juce::String::fromUTF8 ("Puente VST3") : ext->desc.pluginFormatName)
                       + juce::String::fromUTF8 (" · ") + ext->desc.manufacturerName;
 
-        // 프리셋 버튼은 늘 둔다 (저장·가져오기·내보내기·자체 프로그램)
+        // El botón de preajustes está siempre (guardar · importar · exportar · programa propio)
         hasPrograms_ = ! session_.programNames (p).isEmpty();
         addAndMakeVisible (program_);
         program_.onClick = [this] { showProgramMenu(); };
@@ -60,14 +60,14 @@ public:
         addAndMakeVisible (edit_);
         edit_.onClick = [this] { if (onOpenEditor) onOpenEditor (pluginId_); };
 
-        // 바꾸기 · 옮기기 · 빼기를 한곳에 (길게 누르지 않아도 보이게)
+        // Cambiar · mover · quitar en un solo lugar (visible sin mantener pulsado)
         addAndMakeVisible (more_);
-        more_.setTitle (instrument_ ? juce::String::fromUTF8 ("악기 메뉴 - 바꾸기") : juce::String::fromUTF8 ("이펙트 메뉴 - 바꾸기 · 옮기기 · 빼기"));
+        more_.setTitle (instrument_ ? juce::String::fromUTF8 ("Menú de instrumento - Cambiar") : juce::String::fromUTF8 ("Menú de efecto - Cambiar · Mover · Quitar"));
         more_.onClick = [this] { haptics::tick(); showTileMenu(); };
     }
 
     std::function<void()> onChanged;
-    /** 바꾸기: 이펙트는 같은 자리에 다른 이펙트, 악기는 브라우저의 악기 목록 */
+    /** Cambiar: el efecto se cambia por otro en el mismo lugar, el instrumento abre la lista de instrumentos del navegador */
     std::function<void (te::EditItemID)> onReplace;
     std::function<void (te::EditItemID)> onOpenEditor, onOpenNativeEditor;
     juce::Button& programButton() { return program_; }
@@ -89,7 +89,7 @@ public:
         const auto enabled = p != nullptr && p->isEnabled();
         auto card = getLocalBounds().toFloat().reduced (2.0f).withTrimmedRight (5.0f).withTrimmedBottom (5.0f);
 
-        // 타일: 짙은 판 + 머리줄, 맨 위에 가는 색 띠 (악기는 트랙 색, 꺼지면 회색)
+        // Mosaico: panel oscuro + línea de cabecera, franja fina de color arriba (instrumentos color de pista, apagados en gris)
         theme::drawCard (g, card, theme::surface, 6.0f, theme::raised);
         {
             juce::Graphics::ScopedSaveState s (g);
@@ -106,7 +106,7 @@ public:
                           juce::Justification::centredLeft, 1, 0.7f);
         g.setColour (theme::textDim);
         g.setFont (theme::small (10.5f));
-        g.drawText (instrument_ ? juce::String::fromUTF8 ("INSTRUMENT · ") + source_ : source_.toUpperCase(),
+        g.drawText (instrument_ ? juce::String::fromUTF8 ("INSTRUMENTO · ") + source_ : source_.toUpperCase(),
                     card.toNearestInt().withTop ((int) card.getY() + (int) headerHeight + 4).withHeight (14).reduced (10, 0),
                     juce::Justification::centredLeft, true);
     }
@@ -130,11 +130,11 @@ public:
             left_.setBounds (footer.removeFromLeft (36));
             footer.removeFromLeft (3);
             right_.setBounds (footer.removeFromLeft (36));
-            // 빼기는 옮기기와 떼어 둔다 (잘못 누르지 않게). 눌러도 알림의 "되돌리기"로 바로 살린다
+            // Quitar se separa de mover (para no pulsar por error). Si se pulsa, se recupera al instante con "Deshacer" del aviso
             footer.removeFromLeft (juce::jmin (14, juce::jmax (3, footer.getWidth() - 36 - 64)));
             remove_.setBounds (footer.removeFromLeft (36));
         }
-        // 자체 프로그램이 있으면 이름을 보이는 넓은 줄, 없으면 아래 줄 빈자리에 작은 "프리셋" 버튼 (노브 자리를 줄이지 않게)
+        // Si tiene programa propio, fila ancha con el nombre; si no, botón pequeño "Preajustes" en el hueco de abajo (para no reducir el espacio de los controles)
         if (hasPrograms_ || footer.getWidth() < 64)
         {
             auto row = body.removeFromBottom (38);
@@ -148,7 +148,7 @@ public:
             program_.setBounds (footer.removeFromRight (juce::jmin (96, footer.getWidth())));
         }
 
-        // 낮은 칸에서는 노브가 점처럼 줄어들었다: 한 칸이 64px 아래로 줄면 옆으로 칸을 늘리고, 그래도 모자라면 앞쪽 노브만
+        // En celdas bajas los controles se encogen como puntos: si una celda baja de 64 px, se reparten en más columnas y, si aún falta, solo los primeros controles
         constexpr int minCell = 64;
         const auto maxRows = juce::jmax (1, body.getHeight() / minCell);
         const auto columns = juce::jlimit (2, 3, (knobs_.size() + maxRows - 1) / maxRows);
@@ -183,7 +183,7 @@ private:
         knobs_.clear();
         if (auto* s = soundsOf (&p))
             patch_ = s->patch();
-        // 간단히 보기와 같은 한국어 이름을 쓴다 (밝기 · 울림 …)
+        // Usa los mismos nombres en español que la vista simple (brillo · resonancia …)
         const auto smart = smartParameters (p, 32);
         for (auto* param : mainParameters (p, instrument_ ? 6 : 4))
         {
@@ -198,14 +198,14 @@ private:
     void timerCallback() override
     {
         updateProgramText();
-        // 순정 소리를 바꾸면 손잡이도 그 소리의 것으로
+        // Si cambia el sonido nativo, los controles pasan a ser los de ese sonido
         if (auto* p = plugin(); soundsOf (p) != nullptr && soundsOf (p)->patch() != patch_)
         {
             makeKnobs (*p);
             resized();
         }
-        // Wine 너머 플러그인(Serum 등)은 앱을 켜고 몇 초 뒤에야 떠서, 타일을 만들 때는 자체 화면이 있는지 모른다:
-        // 뜨고 나면 '화면' 단추를 붙인다 (전에는 다시 고를 때까지 안 보여 타일을 눌러도 파라미터만 나왔다)
+        // Los plugins detrás de Wine (Serum, etc.) tardan unos segundos en aparecer al abrir la app, así que al crear el mosaico no se sabe si tienen pantalla propia:
+        // cuando aparecen se añade el botón 'Pantalla' (antes no se veía hasta volver a elegir y al pulsar el mosaico solo salían parámetros)
         if (! native_.isVisible())
             if (auto* p = plugin(); p != nullptr && hasNativeEditor (*p))
             {
@@ -225,26 +225,26 @@ private:
             }, [safe = juce::Component::SafePointer<juce::Component> (this), this] { if (safe != nullptr) updateProgramText(); });
     }
 
-    // 타일(머리·빈 곳)을 길게 누르면 메뉴(빼기 등), 길게 누른 채 옆으로 끌면 순서 바꾸기. 마우스는 바로 끌어도 된다.
+    // Mantener pulsado el mosaico (cabecera·zona vacía) abre el menú (quitar, etc.); mantener pulsado y arrastrar lateralmente cambia el orden. Con ratón se arrastra directamente.
     void showTileMenu()
     {
         juce::PopupMenu m;
-        m.addItem (juce::String::fromUTF8 ("열기"), [this] { if (onOpenEditor) onOpenEditor (pluginId_); });
-        m.addItem (power_.getToggleState() ? juce::String::fromUTF8 ("끄기 (바이패스)") : juce::String::fromUTF8 ("켜기"), [this] { power_.triggerClick(); });
+        m.addItem (juce::String::fromUTF8 ("Abrir"), [this] { if (onOpenEditor) onOpenEditor (pluginId_); });
+        m.addItem (power_.getToggleState() ? juce::String::fromUTF8 ("Desactivar (bypass)") : juce::String::fromUTF8 ("Activar"), [this] { power_.triggerClick(); });
         if (! instrument_)
         {
-            m.addItem (juce::String::fromUTF8 ("다른 이펙트로 바꾸기 (같은 자리에)"), [this, id = pluginId_]
+            m.addItem (juce::String::fromUTF8 ("Cambiar por otro efecto (en el mismo lugar)"), [this, id = pluginId_]
             {
                 if (onReplace)
                     onReplace (id);
             });
-            m.addItem (juce::String::fromUTF8 ("왼쪽으로 옮기기"), [this] { left_.triggerClick(); });
-            m.addItem (juce::String::fromUTF8 ("오른쪽으로 옮기기"), [this] { right_.triggerClick(); });
+            m.addItem (juce::String::fromUTF8 ("Mover a la izquierda"), [this] { left_.triggerClick(); });
+            m.addItem (juce::String::fromUTF8 ("Mover a la derecha"), [this] { right_.triggerClick(); });
             m.addSeparator();
-            m.addItem (juce::String::fromUTF8 ("빼기"), [this] { remove_.triggerClick(); });
+            m.addItem (juce::String::fromUTF8 ("Quitar"), [this] { remove_.triggerClick(); });
         }
         else if (onReplace)
-            m.addItem (juce::String::fromUTF8 ("다른 악기로 바꾸기"), [this, id = pluginId_] { onReplace (id); });
+            m.addItem (juce::String::fromUTF8 ("Cambiar por otro instrumento"), [this, id = pluginId_] { onReplace (id); });
         ui::showMenu (m, juce::PopupMenu::Options().withTargetComponent (this).withStandardItemHeight (44));
     }
 
@@ -254,7 +254,7 @@ private:
         setAlpha (on ? 0.75f : 1.0f);
         if (! on)
             setTransform ({});
-        // 든 동안에는 옆으로 밀어도 목록이 스크롤되지 않게
+        // Mientras está levantado, arrastrar lateralmente no debe desplazar la lista
         if (auto* vp = findParentComponentOfClass<juce::Viewport>())
             vp->setScrollOnDragMode (on ? juce::Viewport::ScrollOnDragMode::never : juce::Viewport::ScrollOnDragMode::nonHover);
     }
@@ -285,7 +285,7 @@ private:
             if (std::abs (dx) > 8 || std::abs (e.getDistanceFromDragStartY()) > 8)
             {
                 hold_.stopTimer();
-                // 마우스는 길게 누르지 않아도 바로 든다 (손가락은 스크롤과 구분하려고 길게 눌러야 한다)
+                // Con ratón se levanta directamente sin mantener pulsado (con dedo hay que mantener para distinguir del desplazamiento)
                 if (! e.source.isTouch() && ! instrument_ && std::abs (dx) > 8)
                     setLifted (true);
             }
@@ -317,12 +317,12 @@ private:
                     onChanged();
             }
             else if (! wasMoved && holdFired_)
-                showTileMenu(); // 길게 누르고 그대로 뗐다
+                showTileMenu(); // Se mantuvo pulsado y se soltó en el sitio
             return;
         }
         if (holdFired_)
             return;
-        // 타일 머리(이름)를 톡 누르면 플러그인 화면을 연다
+        // Pulsar la cabecera del mosaico (nombre) abre la pantalla del plugin
         if (e.mouseWasClicked() && e.getPosition().y < (int) headerHeight + 6 && onOpenNativeEditor != nullptr && onOpenEditor != nullptr)
         {
             if (native_.isVisible())
@@ -344,7 +344,7 @@ private:
     bool lifted_ = false, holdFired_ = false, movedWhileLifted_ = false;
 public:
     bool lifted() const { return lifted_; }
-    /** 시험용: 길게 누른 것처럼 */
+    /** Para pruebas: como si se hubiera mantenido pulsado */
     void fireHoldForTesting() { hold_.stopTimer(); if (hold_.onFire) hold_.onFire(); }
 private:
     juce::OwnedArray<ParamKnob> knobs_;
@@ -353,21 +353,21 @@ private:
     IconButton more_ { "More", icons::Kind::more };
     IconButton left_ { "Move left", icons::Kind::left }, right_ { "Move right", icons::Kind::right },
                remove_ { "Remove", icons::Kind::close };
-    juce::TextButton edit_ { juce::String::fromUTF8 ("편집") };
-    juce::TextButton native_ { juce::String::fromUTF8 ("화면") };
+    juce::TextButton edit_ { juce::String::fromUTF8 ("Editar") };
+    juce::TextButton native_ { juce::String::fromUTF8 ("Pantalla") };
     juce::TextButton program_;
     bool hasPrograms_ = false;
 };
 
-/** Plug-ins 영역: 선택한 트랙의 악기 + 이펙트 타일을 가로로 늘어놓고, 끝에 '이펙트 추가'.
-    타일에서 플러그인을 열면 이 영역 안에 그 플러그인 화면이 붙어서 뜬다.
-    위의 트랙·재생은 그대로 쓸 수 있고, 크게 보기를 누르면 아래 영역이 커진다. */
+/** Área de Plug-ins: coloca en horizontal los mosaicos de instrumento + efectos de la pista seleccionada y al final '+ Efecto'.
+    Al abrir un plugin desde un mosaico, su pantalla aparece dentro de esta área.
+    La pista y la reproducción de arriba se siguen usando; al pulsar maximizar se agranda el área inferior. */
 class PluginsArea : public juce::Component, public juce::DragAndDropTarget, private Session::Listener, private juce::Timer
 {
 public:
-    /** 플러그인 자리는 그대로인데 속(인스턴스 · 노브)이 바뀌었을 때 (브리지 플러그인이 뒤에서 다 떴을 때) */
+    /** Cuando los lugares de los plugins son los mismos pero cambia su contenido (instancia · controles) (cuando los plugins puente terminan de aparecer detrás) */
     void refreshTiles() { rebuild(); }
-    // 브라우저의 이펙트·악기 줄을 여기에 놓으면 고른 트랙에 들어간다
+    // Soltar aquí una fila de efecto·instrumento del navegador lo añade a la pista elegida
     std::function<void (const juce::var&)> onRowDropped;
     bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("pulse-row:"); }
     void itemDragEnter (const SourceDetails&) override { dropHover_ = true; repaint(); }
@@ -410,30 +410,30 @@ public:
         session_.removeListener (this);
     }
 
-    /** 플러그인 화면을 열거나 닫았을 때 (MainComponent가 아래 영역 크기·화면 그리기 방식을 맞춘다). */
+    /** Cuando se abre o cierra la pantalla de un plugin (MainComponent ajusta el tamaño del área inferior · forma de dibujar). */
     std::function<void (bool opened)> onDetailChanged;
-    /** '+ 이펙트' 메뉴의 '쓰임새·이름으로 찾기' (브라우저 이펙트 탭을 연다). */
+    /** 'Buscar por uso·nombre' del menú '+ Efecto' (abre la pestaña de efectos del navegador). */
     std::function<void()> onBrowseEffects;
-    /** 자체 화면을 만들기 직전 (MainComponent가 OpenGL 그리기를 잠깐 내려놓는다). */
+    /** Justo antes de crear una pantalla propia (MainComponent pausa un momento el dibujado OpenGL). */
     std::function<void()> onBeforeNativeEditor;
-    /** 크게 보기 단추. */
+    /** Botón maximizar. */
     std::function<void()> onToggleMaximize;
-    /** 악기 바꾸기: 브라우저의 악기 목록을 연다 (MainComponent) */
+    /** Cambiar instrumento: abre la lista de instrumentos del navegador (MainComponent) */
     std::function<void()> onPickInstrument;
 
-    /** 이펙트 고르기 메뉴. replacing 이 있으면 그 이펙트를 같은 자리에서 바꾼다 (되돌리기 한 번). */
+    /** Menú de elegir efecto. Si replacing es válido, cambia ese efecto en el mismo lugar (un solo deshacer). */
     void showAddMenu (te::EditItemID replacing = {})
     {
         auto* track = session_.selectedTrack();
         if (track == nullptr)
             return;
 
-        // : 분류별 하위 메뉴 + 맨 위에 최근 쓴 것과 '쓰임새로 찾기'
+        // : submenús por categoría + arriba lo usado recientemente y 'Buscar por uso'
         juce::PopupMenu menu;
         if (replacing.isValid())
             if (auto old = te::findPluginForID (session_.edit(), replacing))
-                menu.addSectionHeader (old->getName() + juce::String::fromUTF8 (" 바꾸기"));
-        // 넣은 뒤: 바꾸는 중이면 옛 자리로 옮기고 옛 것은 뺀다
+                menu.addSectionHeader (old->getName() + juce::String::fromUTF8 (": Cambiar"));
+        // Tras añadir: si se está reemplazando, mover al lugar antiguo y quitar el viejo
         const auto placed = [this, replacing] (te::Plugin* made)
         {
             if (made == nullptr || ! replacing.isValid())
@@ -451,7 +451,7 @@ public:
         const auto addType = [this, placed, replacing] (const juce::String& type)
         {
             if (auto* t = session_.selectedTrack())
-                session_.batch (replacing.isValid() ? "Replace effect" : "Add effect", [&]
+                session_.batch (replacing.isValid() ? "Reemplazar efecto" : "Añadir efecto", [&]
                 {
                     if (auto* made = session_.addEffect (*t, type))
                     {
@@ -465,7 +465,7 @@ public:
         {
             if (auto* t = session_.selectedTrack())
                 if (auto* b = findBuiltIn (id))
-                    session_.batch (replacing.isValid() ? "Replace effect" : "Add effect", [&]
+                    session_.batch (replacing.isValid() ? "Reemplazar efecto" : "Añadir efecto", [&]
                     {
                         if (auto* made = session_.addEffectPlugin (*t, describe (*b)))
                         {
@@ -477,12 +477,12 @@ public:
         };
 
         if (onBrowseEffects)
-            menu.addItem (juce::String::fromUTF8 ("쓰임새·이름으로 찾기…"), [this] { onBrowseEffects(); });
+            menu.addItem (juce::String::fromUTF8 ("Buscar por uso · nombre…"), [this] { onBrowseEffects(); });
 
         const auto recent = settings::recentEffects();
         if (! recent.isEmpty())
         {
-            menu.addSectionHeader (juce::String::fromUTF8 ("최근"));
+            menu.addSectionHeader (juce::String::fromUTF8 ("Recientes"));
             for (const auto& key : recent)
             {
                 const auto value = key.fromFirstOccurrenceOf (":", false, false);
@@ -511,7 +511,7 @@ public:
         {
             if (b.isInstrument)
                 continue;
-            const auto cat = b.category.isNotEmpty() ? b.category : juce::String::fromUTF8 ("기타");
+            const auto cat = b.category.isNotEmpty() ? b.category : juce::String::fromUTF8 ("Otros");
             order.addIfNotAlreadyThere (cat);
             byCategory[cat].addItem (b.name + "  (" + b.licence + ")", [addBuiltIn, id = b.id] { addBuiltIn (id); });
         }
@@ -525,10 +525,10 @@ public:
     PluginTile* tile (int i) { return tiles_[i]; }
     PluginDetailView* detail() { return detail_.get(); }
 
-    /** 붙여 띄운 플러그인 자체 화면이 OpenGL로 그리는지 (보이든 안 보이든). */
+    /** Si la pantalla propia del plugin abierto dibuja con OpenGL (esté visible o no). */
     bool hasOpenGLEditor() { return detail_ != nullptr && detail_->editorUsesOpenGL(); }
 
-    /** 그 화면이 지금 보이고 있는지 (덮인 것도 아니고). */
+    /** Si esa pantalla está visible ahora mismo (y no tapada). */
     bool showsOpenGLEditor()
     {
         if (! hasOpenGLEditor() || covered_)
@@ -546,7 +546,7 @@ public:
             detail_->setMaximized (m);
     }
 
-    /** 다른 창이 이 영역을 덮을 때 자체 화면을 숨긴다. */
+    /** Oculta la pantalla propia cuando otra ventana tapa esta área. */
     void setNativeEditorCovered (bool covered)
     {
         covered_ = covered;
@@ -561,7 +561,7 @@ public:
         {
             g.setColour (theme::textDim);
             g.setFont (theme::font (15.0f));
-            g.drawText (juce::String::fromUTF8 ("트랙을 고르면 악기와 이펙트가 여기 보여요."), getLocalBounds(), juce::Justification::centred);
+            g.drawText (juce::String::fromUTF8 ("Elige una pista para ver su instrumento y efectos."), getLocalBounds(), juce::Justification::centred);
         }
     }
 
@@ -573,13 +573,13 @@ public:
             detail_->setBounds (getLocalBounds());
     }
 
-    /** 플러그인 화면을 이 영역 안에 연다. native면 플러그인 자체 화면, 없거나 false면 파라미터 목록. */
+    /** Abre la pantalla del plugin dentro de esta área. Si native, pantalla propia del plugin; si no existe o false, lista de parámetros. */
     void openEditor (te::EditItemID trackId, te::EditItemID pluginId, bool native)
     {
         openView (trackId, pluginId, native ? PluginDetailView::View::native : PluginDetailView::View::params);
     }
 
-    /** 이 트랙의 악기 화면을 연다. 이미 열려 있으면 false (부르는 쪽이 닫는다) */
+    /** Abre la pantalla del instrumento de esta pista. Si ya está abierta devuelve false (quien llama la cierra) */
     bool openInstrument (te::AudioTrack& t)
     {
         auto* inst = session_.instrumentOf (t);
@@ -589,16 +589,16 @@ public:
         return true;
     }
 
-    /** 시험용: 타일의 이름 · 편집 단추를 누른 것과 같다 */
+    /** Para pruebas: igual que pulsar el nombre · botón editar del mosaico */
     void openDefaultForTest (te::EditItemID trackId, te::EditItemID pluginId) { openDefault (trackId, pluginId); }
 
-    /** 악기면 '간단히', 이펙트면 파라미터로 연다 (타일 이름·편집 단추). */
+    /** Si es instrumento, 'Simple', si es efecto, parámetros (nombre del mosaico · botón editar). */
     void openDefault (te::EditItemID trackId, te::EditItemID pluginId)
     {
         auto* t = dynamic_cast<te::AudioTrack*> (te::findTrackForID (session_.edit(), trackId));
         auto* p = t != nullptr ? findPlugin (*t, pluginId) : nullptr;
         const auto instrument = p != nullptr && session_.instrumentOf (*t) == p;
-        // Windows 플러그인(Serum 등)은 자기 화면이 곧 그 플러그인이다: 자체 화면으로 연다 (아직 뜨는 중이면 뜨는 대로 바꾼다)
+        // Los plugins de Windows (Serum, etc.) tienen su propia pantalla que es el plugin: se abre como pantalla propia (si aún está cargando, se cambia cuando aparezca)
         if (p != nullptr && isWindowsPlugin (*p))
         {
             openView (trackId, pluginId, hasNativeEditor (*p) ? PluginDetailView::View::native : PluginDetailView::View::params);
@@ -609,7 +609,7 @@ public:
         openView (trackId, pluginId, instrument ? PluginDetailView::View::quick : PluginDetailView::View::params);
     }
 
-    /** Windows · PC 플러그인을 껐다 켠다. 그 플러그인의 화면이 열려 있으면 먼저 닫고, 다시 뜨면 보던 화면으로 돌아온다. */
+    /** Apaga y enciende un plugin de Windows · PC. Si la pantalla de ese plugin está abierta, la cierra primero y al volver a aparecer vuelve a la vista que se estaba viendo. */
     void restartBridged (te::Plugin& p)
     {
         const te::Plugin::Ptr keep (&p);
@@ -617,7 +617,7 @@ public:
         const auto trackId = shown ? detail_->trackId() : te::EditItemID();
         const auto wasNative = shown && detail_->isNative();
         if (shown)
-            detail_.reset(); // 자체 화면 · 파라미터 화면은 지워질 인스턴스를 가리킨다
+            detail_.reset(); // La pantalla propia · de parámetros apunta a la instancia que se va a borrar
         session_.restartBridged (p);
         if (shown)
         {
@@ -643,14 +643,14 @@ public:
 
         if (native)
         {
-            // PC 브리지 너머의 플러그인은 PC 쪽 창으로 띄운다. Wine 너머(이 기기)는 앱 안에 그림으로 (아래 자체 화면 길).
+            // Los plugins detrás del puente PC se muestran en una ventana del lado PC. Los de detrás de Wine (este dispositivo) se dibujan dentro de la app (camino de pantalla propia abajo).
             if (auto* ext = dynamic_cast<te::ExternalPlugin*> (p))
                 if (auto* bridged = dynamic_cast<bridge::BridgedInstance*> (ext->getAudioPluginInstance()))
                     if (! bridged->hasEditor() && bridged->showRemoteEditor())
                         return;
         }
 
-        // 자체 화면은 하나만 만들 수 있는 플러그인이 있으므로 먼저 닫는다.
+        // Hay plugins de los que solo se puede crear una pantalla propia, así que se cierra antes.
         closeDetail (false);
 
         EditorPtr editor;
@@ -701,7 +701,7 @@ public:
 private:
     void closeDetailAsync()
     {
-        // 단추 콜백 안에서 그 단추를 가진 화면을 지우지 않도록 한 박자 늦춘다
+        // Retrasa un turno para no borrar desde el callback del botón la pantalla que contiene ese botón
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<PluginsArea> (this)] { if (safe) safe->closeDetail(); });
     }
 
@@ -715,7 +715,7 @@ private:
             t->setBounds (x, 0, w, h);
             x += w + 6;
         }
-        // 알약 단추 (예전 큰 동그라미는 자리만 차지했다)
+        // Botón pastilla (el gran círculo de antes solo ocupaba espacio)
         add_.setBounds (x + 4, 8, 112, theme::density::pick (48, 40));
         content_.setSize (juce::jmax (viewport_.getWidth(), x + 124), h);
     }
@@ -727,7 +727,7 @@ private:
     {
         closeDetail();
         lastViews_.clear();
-        dropTiles(); // 옛 프로젝트의 플러그인을 가리키는 손잡이를 남기지 않는다
+        dropTiles(); // No dejar controles que apunten a plugins del proyecto antiguo
         rebuildIfNeeded();
     }
     void visibilityChanged() override { rebuildIfNeeded(); }
@@ -739,7 +739,7 @@ private:
 
     void timerCallback() override
     {
-        // 열린 화면의 플러그인이 지워졌거나(되돌리기 등) 다른 트랙을 골랐으면 목록으로 돌아간다
+        // Si el plugin de la pantalla abierta se borró (deshacer, etc.) o se eligió otra pista, volver a la lista
         if (detail_ != nullptr)
         {
             auto* sel = session_.selectedTrack();
@@ -774,7 +774,7 @@ private:
 
         if (currentIds() == shownIds_)
             return;
-        // 안 보이는 동안에는 만들지 않는다 (전에는 트랙을 고를 때마다 숨은 패널이 손잡이를 모두 새로 만들었다). 보이게 되면 만든다
+        // Mientras no está visible no se crea (antes cada vez que se elegía una pista el panel oculto recreaba todos los controles). Se crea al hacerse visible
         if (ui::isVisibleInTree (*this))
             rebuild();
         else
@@ -824,10 +824,10 @@ private:
     juce::Viewport viewport_;
     juce::Component content_;
     juce::OwnedArray<PluginTile> tiles_;
-    juce::TextButton add_ { juce::String::fromUTF8 ("+ 이펙트") };
+    juce::TextButton add_ { juce::String::fromUTF8 ("+ Efecto") };
     juce::Array<te::EditItemID> shownIds_;
     std::unique_ptr<PluginDetailView> detail_;
-    std::map<te::EditItemID, EmbeddedEditorHolder::View> lastViews_; // 플러그인마다 마지막으로 키워 보던 자리
+    std::map<te::EditItemID, EmbeddedEditorHolder::View> lastViews_; // Última vista a la que se volvía al ampliar cada plugin
     bool maximized_ = false, covered_ = false;
 };
 
