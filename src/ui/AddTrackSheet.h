@@ -11,30 +11,30 @@
 namespace pd
 {
 
-/** 새 트랙 (+ 를 손가락으로 눌렀을 때의 창). 위: 큰 칸 넷 (녹음 · 드럼 · 파일 · 밴드). 아래: 소리 고르기 — 갈래 칩과 목록.
-    소리를 톡 하면 그 소리로 트랙이 생기고 짧게 들려준다. 처음 보이는 갈래는 '최근' 이라, 자주 쓰는 소리는 + 다음 한 번이면 된다.
-    자주 쓰지 않는 것(오픈소스 신스 · 묶음 · 코드 트랙)은 '더 보기' 의 메뉴에 있다. */
+/** Ventana que aparece al pulsar + con el dedo (nueva pista). Arriba: cuatro casillas grandes (grabación · batería · archivo · banda). Abajo: elegir sonido — chips de categoría y lista.
+    Al tocar un sonido se crea una pista con ese sonido y se escucha brevemente. La categoría que se ve primero es 'Recientes', así que los sonidos que más usas están a un toque después de +.
+    Los menos usados (sintes open source · grupos · pistas de acordes) están en el menú 'Más'. */
 class AddTrackPage : public juce::Component, public ui::SheetContent, private juce::ListBoxModel
 {
 public:
     struct Actions
     {
         std::function<void()> record, drums, files, band, more;
-        std::function<void (const juce::String& id, const juce::String& name)> sound; // 드럼 킷은 "kit:<킷>"
+        std::function<void (const juce::String& id, const juce::String& name)> sound; // los kits de batería son "kit:<kit>"
     };
 
     explicit AddTrackPage (Actions a) : actions_ (std::move (a))
     {
         const auto u8 = ui::u8;
-        addTile (u8 ("녹음"), u8 ("목소리 · 기타"), icons::Track::audio, theme::accent, actions_.record);
-        addTile (u8 ("드럼"), u8 ("패드 16개"), icons::Track::drums, trackPaletteColour (4), actions_.drums);
-        addTile (u8 ("파일"), u8 ("오디오 · MIDI"), icons::Track::file, trackPaletteColour (2), actions_.files);
-        addTile (u8 ("밴드"), u8 ("알아서 연주"), icons::Track::band, trackPaletteColour (5), actions_.band);
+        addTile (u8 ("Grabación"), u8 ("Voz · Guitarra"), icons::Track::audio, theme::accent, actions_.record);
+        addTile (u8 ("Batería"), u8 ("16 pads"), icons::Track::drums, trackPaletteColour (4), actions_.drums);
+        addTile (u8 ("Archivo"), u8 ("Audio · MIDI"), icons::Track::file, trackPaletteColour (2), actions_.files);
+        addTile (u8 ("Banda"), u8 ("Toca solo"), icons::Track::band, trackPaletteColour (5), actions_.band);
 
-        addGroup ("recent", settings::recentSounds().isEmpty() ? u8 ("추천") : u8 ("최근"));
+        addGroup ("recent", settings::recentSounds().isEmpty() ? u8 ("Recomendados") : u8 ("Recientes"));
         for (const auto& c : sounds::PatchBank::get().categories())
             addGroup (c.id, c.name);
-        addGroup ("kits", u8 ("드럼 킷"));
+        addGroup ("kits", u8 ("Kits de batería"));
         chipsView_.setViewedComponent (&chipsContent_, false);
         chipsView_.setScrollBarsShown (false, false, false, true);
         chipsView_.setScrollOnDragMode (juce::Viewport::ScrollOnDragMode::all);
@@ -54,7 +54,7 @@ public:
 
     int preferredHeight (int width) override { return tilesHeight (width) + 48 + 6 * rowHeight + moreHeight() + theme::space::l; }
 
-    /** 갈래 하나를 펼친다 */
+    /** Despliega una categoría */
     void showGroup (const juce::String& id)
     {
         group_ = id;
@@ -64,19 +64,19 @@ public:
         {
             for (const auto& k : drums::PulseDrumsProcessor::presets())
                 if (kit == juce::String::fromUTF8 (k.id))
-                    return juce::String::fromUTF8 (k.name) + ui::u8 (" 킷");
+                    return juce::String::fromUTF8 (k.name) + ui::u8 (" kit");
             return {};
         };
         if (id == "kits")
         {
             for (const auto& k : drums::PulseDrumsProcessor::presets())
                 if (const auto kit = juce::String::fromUTF8 (k.id); ! kit.startsWith ("synth"))
-                    rows_.push_back ({ "kit:" + kit, kitName (kit), drums::PulseDrumsProcessor::isRecorded (kit) ? ui::u8 ("녹음한 진짜 드럼") : ui::u8 ("전자 드럼") });
+                    rows_.push_back ({ "kit:" + kit, kitName (kit), drums::PulseDrumsProcessor::isRecorded (kit) ? ui::u8 ("Batería real grabada") : ui::u8 ("Batería electrónica") });
         }
         else if (id == "recent")
         {
             auto ids = settings::recentSounds();
-            // 모자라면 두루 쓰는 소리로 채운다
+            // Si no hay suficientes, rellenar con sonidos de uso común
             for (const auto* s : { "grand", "tine", "finger", "clean", "strings", "warmpad", "supersaw", "kit:studio" })
                 if (ids.size() < 10)
                     ids.addIfNotAlreadyThere (s);
@@ -85,7 +85,7 @@ public:
                 if (s.startsWith ("kit:"))
                 {
                     if (const auto name = kitName (s.substring (4)); name.isNotEmpty())
-                        rows_.push_back ({ s, name, ui::u8 ("드럼 킷") });
+                        rows_.push_back ({ s, name, ui::u8 ("Kit de batería") });
                 }
                 else if (const auto* p = bank.find (s))
                     rows_.push_back ({ s, p->name, p->about });
@@ -100,11 +100,11 @@ public:
             chips_[i]->setToggleState (groups_[i] == id, juce::dontSendNotification);
         layoutChips();
         list_.updateContent();
-        list_.setVerticalPosition (0.0); // scrollToEnsureRowIsOnscreen 은 아직 크기가 없을 때(창을 막 만들 때) 한 줄 내려간다
+        list_.setVerticalPosition (0.0); // scrollToEnsureRowIsOnscreen baja una fila cuando aún no hay tamaño (justo al crear la ventana)
         list_.repaint();
     }
 
-    // 시험용
+    // Para pruebas
     int numTiles() const { return tiles_.size(); }
     juce::Button* tile (int i) const { return tiles_[i]; }
     int numRows() const { return (int) rows_.size(); }
@@ -113,7 +113,7 @@ public:
     {
         if (! juce::isPositiveAndBelow (i, (int) rows_.size()))
             return;
-        const auto r = rows_[(size_t) i]; // 고르면 이 창이 닫힌다: 베껴 두고
+        const auto r = rows_[(size_t) i]; // Al elegir se cierra esta ventana: copiar antes
         haptics::tick();
         const auto choose = actions_.sound;
         choose (r.id, r.name);
@@ -125,7 +125,7 @@ public:
     {
         auto r = getLocalBounds().reduced (theme::space::m, 0);
         r.removeFromTop (theme::space::xs);
-        // 낮은 화면(눕힌 폰)에서는 큰 칸을 왼쪽에 세로로 두 줄, 목록은 오른쪽에
+        // En pantallas bajas (teléfono en horizontal), las casillas grandes van a la izquierda en dos filas verticales y la lista a la derecha
         const auto low = getHeight() < 300 && getWidth() >= 480;
         auto tiles = low ? r.removeFromLeft (juce::jmin (260, r.getWidth() * 2 / 5)) : r.removeFromTop (tilesHeight (getWidth()) - theme::space::s);
         const auto cols = low || getWidth() < 420 ? 2 : 4;
@@ -153,7 +153,7 @@ private:
     static int moreHeight() { return theme::density::pick (theme::size::touch, theme::size::control); }
     static int tilesHeight (int width) { return (width < 420 ? 2 * 68 : 76) + theme::space::s; }
 
-    /** 큰 칸 하나: 그림 · 이름 · 무엇인지 */
+    /** Una casilla grande: dibujo · nombre · qué es */
     struct Tile : public juce::Button
     {
         Tile (const juce::String& n, const juce::String& a, icons::Track k, juce::Colour c) : juce::Button (n), about (a), kind (k), colour (c) { setWantsKeyboardFocus (false); }
@@ -238,7 +238,7 @@ private:
     juce::String group_;
     std::vector<Row> rows_;
     juce::ListBox list_;
-    juce::TextButton more_ { ui::u8 ("더 보기 · 오픈소스 신스 · 묶음 · 코드 트랙") };
+    juce::TextButton more_ { ui::u8 ("Más · Sintes open source · Grupos · Pistas de acordes") };
 };
 
 } // namespace pd
